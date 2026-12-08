@@ -28,6 +28,9 @@ import java.util.List;
  *
  * <p>To report partial batch failures, return a {@link KinesisQueueBatchResponse}.</p>
  *
+ * <p>Unlike {@link KinesisQueueBatchResponse}, this class does not implement {@link java.io.Serializable}, because
+ * {@code KinesisQueueRecord.data} is a {@link ByteBuffer}, which is not serializable.</p>
+ *
  * @see KinesisQueueBatchResponse
  * @see <a href="https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis-queue.html">Using Lambda with Kinesis
  * queues</a>
@@ -98,6 +101,9 @@ public class KinesisQueueEvent {
          *
          * <p>{@code ByteBuffer}s are stateful. Use {@link ByteBuffer#asReadOnlyBuffer()} to read the data
          * without changing its {@code position} for other readers.</p>
+         *
+         * <p>{@code equals} and {@code hashCode} include this buffer and depend on its current {@code position}.
+         * Read from {@code asReadOnlyBuffer()} if you compare records or store them in hash-based collections.</p>
          */
         private ByteBuffer data;
 

@@ -1,7 +1,10 @@
+### December 8, 2026
+`1.5.0`:
+- Add `KinesisQueueEvent` serialization support (`KinesisQueueEventMixin`)
+
 ### Aug 20, 2026
 `1.4.2`:
 - Update `jackson-databind` dependency from 2.18.6 to 2.18.9
-- Add `KinesisQueueEvent` serialization support (`KinesisQueueEventMixin`)
 
 ### May 20, 2026
 `1.4.1`:

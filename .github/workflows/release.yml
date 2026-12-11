@@ -182,6 +182,12 @@ jobs:
               echo "::group::Installing $MODULE $MOD_VER for the gate"
               mvn install -DskipTests --file "$MODULE/pom.xml"
               echo "::endgroup::"
+              # aws-lambda-java-tests may temporarily pin an unreleased events
+              # SNAPSHOT (e.g. while a new event type lands); snapshots aren't
+              # published, so build it from this commit to keep it resolvable.
+              echo "::group::Installing aws-lambda-java-events for the gate"
+              mvn install -DskipTests --file aws-lambda-java-events/pom.xml
+              echo "::endgroup::"
               echo "::notice::Gating $MODULE on aws-lambda-java-tests (aws-lambda-java-serialization.version=$MOD_VER)"
               mvn verify -Daws-lambda-java-serialization.version="$MOD_VER" --file aws-lambda-java-tests/pom.xml
               ;;

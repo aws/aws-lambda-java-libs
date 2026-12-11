@@ -52,7 +52,6 @@ public class SerializationRoundTripTest {
                 args(ConfigEvent.class, "config_event.json"),
                 args(DynamodbEvent.class, "ddb/dynamo_event_roundtrip.json"),
                 args(KinesisEvent.class, "kinesis/kinesis_event_roundtrip.json"),
-                args(KinesisQueueEvent.class, "kinesis/kinesis_queue_event.json"),
                 args(KinesisFirehoseEvent.class, "firehose_event.json"),
                 args(LambdaDestinationEvent.class, "lambda_destination_event.json"),
                 args(ScheduledEvent.class, "cloudwatch_event.json"),

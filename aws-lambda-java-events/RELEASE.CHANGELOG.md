@@ -1,3 +1,7 @@
+### December 8, 2026
+`3.17.0`:
+- Add `KinesisQueueEvent` and `KinesisQueueBatchResponse`
+
 ### June 17, 2025
 `3.16.0`:
 - Add Schema metadata related attributes in KafkaEvent ([#548](https://github.com/aws/aws-lambda-java-libs/pull/548))

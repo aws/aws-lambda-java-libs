@@ -85,6 +85,10 @@ public class EventLoader {
         return loadEvent(filename, KinesisEvent.class);
     }
 
+    public static KinesisQueueEvent loadKinesisQueueEvent(String filename) {
+        return loadEvent(filename, KinesisQueueEvent.class);
+    }
+
     public static KinesisFirehoseEvent loadKinesisFirehoseEvent(String filename) {
         return loadEvent(filename, KinesisFirehoseEvent.class);
     }

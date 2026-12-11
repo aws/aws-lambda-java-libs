@@ -1,0 +1,28 @@
+{
+  "Records": [
+    {
+      "eventSource": "aws:kinesis",
+      "eventSourceARN": "arn:aws:kinesis:us-east-1:123456789012:queue/hbr0ptoeikgx8jfu1",
+      "awsRegion": "us-east-1",
+      "kinesisQueue": {
+        "recordId": "49982e9903957b3a9f01dc81445f50bf",
+        "receiptHandle": "AQEBzbVv...",
+        "partitionKey": "1",
+        "data": "SGVsbG8gZnJvbSBhIEtpbmVzaXMgcXVldWU=",
+        "approximateArrivalTimestamp": 1795305600.123,
+        "firstReceiveTimestamp": 1795305600.456,
+        "receiveCount": 1
+      }
+    },
+    {
+      "eventSource": "aws:kinesis",
+      "eventSourceARN": "arn:aws:kinesis:us-east-1:123456789012:queue/hbr0ptoeikgx8jfu1",
+      "awsRegion": "us-east-1",
+      "kinesisQueue": {
+        "recordId": "7c1f0e5a2b3d4c6e8f9a0b1c2d3e4f50",
+        "receiptHandle": "AQEBexampleReceiptHandle2...",
+        "data": "dGhpcyBpcyBhIHRlc3QgcmVjb3Jk"
+      }
+    }
+  ]
+}

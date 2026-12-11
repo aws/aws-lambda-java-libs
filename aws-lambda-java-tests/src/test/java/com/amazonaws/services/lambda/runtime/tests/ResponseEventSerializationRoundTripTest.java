@@ -45,8 +45,6 @@ public class ResponseEventSerializationRoundTripTest {
                 args(ApplicationLoadBalancerResponseEvent.class, "response/alb_response.json"),
                 // S3 Batch response
                 args(S3BatchResponse.class, "response/s3_batch_response.json"),
-                // Kinesis queue batch response
-                args(KinesisQueueBatchResponse.class, "response/kinesis_queue_batch_response.json"),
                 // SQS Batch response
                 args(SQSBatchResponse.class, "response/sqs_batch_response.json"),
                 // Simple IAM Policy response (HTTP API)

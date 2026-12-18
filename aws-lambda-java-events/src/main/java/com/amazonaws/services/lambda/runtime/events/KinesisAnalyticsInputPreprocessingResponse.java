@@ -16,6 +16,7 @@ package com.amazonaws.services.lambda.runtime.events;
 import java.io.Serializable;
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Response model for Kinesis Analytics Preprocessing Lambda function.
@@ -64,19 +65,24 @@ public class KinesisAnalyticsInputPreprocessingResponse implements Serializable 
         private static final long serialVersionUID = -1583558686451236985L;
         public String recordId;
         public Result result;
+        public ByteBuffer data;
+        public Metadata metadata;
 
         public Record() {
             super();
         }
 
         public Record(String recordId, Result result, ByteBuffer data) {
+            this(recordId, result, data, null);
+        }
+
+        public Record(String recordId, Result result, ByteBuffer data, Metadata metadata) {
             super();
             this.recordId = recordId;
             this.result = result;
             this.data = data;
+            this.metadata = metadata;
         }
-
-        public ByteBuffer data;
 
         public String getRecordId() {
             return recordId;
@@ -100,6 +106,36 @@ public class KinesisAnalyticsInputPreprocessingResponse implements Serializable 
 
         public void setData(ByteBuffer data) {
             this.data = data;
+        }
+
+        public Metadata getMetadata() {
+            return metadata;
+        }
+
+        public void setMetadata(Metadata metadata) {
+            this.metadata = metadata;
+        }
+
+        public static class Metadata implements Serializable {
+            private static final long serialVersionUID = 1L;
+            public Map<String, String> partitionKeys;
+
+            public Metadata() {
+                super();
+            }
+
+            public Metadata(Map<String, String> partitionKeys) {
+                super();
+                this.partitionKeys = partitionKeys;
+            }
+
+            public Map<String, String> getPartitionKeys() {
+                return partitionKeys;
+            }
+
+            public void setPartitionKeys(Map<String, String> partitionKeys) {
+                this.partitionKeys = partitionKeys;
+            }
         }
     }
 }

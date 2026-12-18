@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -695,5 +696,55 @@ class AWSLambdaTest {
 
         verify(runtimeClient).reportInvocationError(
                 eq(SampleHandler.FAIL_IMMEDIATELY_OP_MODE), any(), eq("test-inv-uuid-5678"));
+    }
+
+    /*
+     * A handler that fails after interrupting its own thread must not leave the flag set for
+     * the next invocation on the same loop thread. The flag must be cleared on the error path,
+     * not only the success path.
+     */
+    @Test
+    @Timeout(value = 1, unit = TimeUnit.MINUTES)
+    void testInterruptFlagIsClearedAfterFailedInvocation() throws Throwable {
+        when(lambdaLogger.getLogFormat()).thenReturn(LogFormat.JSON);
+        when(concurrencyConfig.isMultiConcurrent()).thenReturn(false);
+
+        final String FAIL_INTERRUPTED = "FAIL_AFTER_INTERRUPT";
+        final String CAPTURE_FLAG = "CAPTURE_INTERRUPT_FLAG";
+        AtomicBoolean interruptedOnNextInvocation = new AtomicBoolean(false);
+
+        LambdaRequestHandler handler = new LambdaRequestHandler() {
+            @Override
+            public ByteArrayOutputStream call(InvocationRequest request) throws Error, Exception {
+                if (FAIL_INTERRUPTED.equals(request.getId())) {
+                    // handler interrupts its own thread then throws
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException("boom");
+                }
+                if (CAPTURE_FLAG.equals(request.getId())) {
+                    interruptedOnNextInvocation.set(Thread.currentThread().isInterrupted());
+                }
+                return new ByteArrayOutputStream();
+            }
+        };
+
+        InvocationRequest failRequest = getFakeInvocationRequest(FAIL_INTERRUPTED);
+        InvocationRequest captureRequest = getFakeInvocationRequest(CAPTURE_FLAG);
+        // Fatal error to stop the loop after the two invocations above.
+        InvocationRequest fatalRequest = mock(InvocationRequest.class);
+        when(fatalRequest.getId()).thenThrow(UserFault.makeUserFault(new IOError(new Throwable()), true)).thenReturn("fatal");
+
+        when(runtimeClient.nextInvocation())
+                .thenReturn(failRequest)
+                .thenReturn(captureRequest)
+                .thenReturn(fatalRequest);
+
+        AWSLambda.startRuntimeLoops(handler, lambdaLogger, concurrencyConfig, runtimeClient);
+
+        // The failed invocation reported an error, and the next invocation started with a clean flag.
+        verify(runtimeClient).reportInvocationError(eq(FAIL_INTERRUPTED), any(), any());
+        org.junit.jupiter.api.Assertions.assertFalse(
+                interruptedOnNextInvocation.get(),
+                "interrupt flag set by a failed invocation must not leak into the next invocation");
     }
 }

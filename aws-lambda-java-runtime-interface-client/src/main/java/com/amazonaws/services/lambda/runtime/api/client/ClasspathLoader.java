@@ -9,8 +9,6 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Enumeration;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
@@ -22,14 +20,12 @@ import java.util.jar.JarFile;
  */
 public class ClasspathLoader {
 
-    private static final Set<String> BLOCKLIST = new HashSet<>();
     private static final ClassLoader SYSTEM_CLASS_LOADER = ClassLoader.getSystemClassLoader();
     private static final int CLASS_SUFFIX_LEN = ".class".length();
 
-    static {
-        // Ignore module info class for serialization lib
-        BLOCKLIST.add("META-INF.versions.9.module-info");
-    }
+    // Jar metadata directory. Class files under it (module-info, multi-release copies under
+    // META-INF/versions/<N>/) cannot be loaded by a name derived from their path, so skip them.
+    private static final String META_INF_PREFIX = "META-INF/";
 
     private static String pathToClassName(final String path) {
         return path.substring(0, path.length() - CLASS_SUFFIX_LEN).replaceAll("/|\\\\", "\\.");
@@ -50,17 +46,13 @@ public class ClasspathLoader {
         while (en.hasMoreElements()) {
             JarEntry entry = en.nextElement();
 
-            if (!entry.getName().endsWith(".class")) {
+            String entryName = entry.getName();
+
+            if (!entryName.endsWith(".class") || entryName.startsWith(META_INF_PREFIX)) {
                 continue;
             }
 
-            String name = pathToClassName(entry.getName());
-
-            if (BLOCKLIST.contains(name)) {
-                continue;
-            }
-
-            loadClass(name);
+            loadClass(pathToClassName(entryName));
         }
     }
 

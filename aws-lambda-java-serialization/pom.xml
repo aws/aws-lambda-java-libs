@@ -3,7 +3,7 @@
 
     <groupId>com.amazonaws</groupId>
     <artifactId>aws-lambda-java-serialization</artifactId>
-    <version>1.5.0</version>
+    <version>1.5.1-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>AWS Lambda Java Runtime Serialization</name>
@@ -20,7 +20,7 @@
         <url>https://github.com/aws/aws-lambda-java-libs.git</url>
         <connection>scm:git:https://github.com/aws/aws-lambda-java-libs.git</connection>
         <developerConnection>scm:git:https://github.com/aws/aws-lambda-java-libs.git</developerConnection>
-        <tag>aws-lambda-java-serialization-1.5.0</tag>
+        <tag>HEAD</tag>
     </scm>
     <developers>
         <developer>

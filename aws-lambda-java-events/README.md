@@ -45,6 +45,8 @@
 * `KinesisAnalyticsStreamsInputPreprocessingEvent`
 * `KinesisEvent`
 * `KinesisFirehoseEvent`
+* `KinesisQueueBatchResponse`
+* `KinesisQueueEvent`
 * `LambdaDestinationEvent`
 * `LexEvent`
 * `MSKFirehoseEvent`

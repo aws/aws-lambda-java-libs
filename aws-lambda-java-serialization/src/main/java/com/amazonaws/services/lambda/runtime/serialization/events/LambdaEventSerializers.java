@@ -10,6 +10,7 @@ import com.amazonaws.services.lambda.runtime.serialization.events.mixins.Connect
 import com.amazonaws.services.lambda.runtime.serialization.events.mixins.DynamodbEventMixin;
 import com.amazonaws.services.lambda.runtime.serialization.events.mixins.DynamodbTimeWindowEventMixin;
 import com.amazonaws.services.lambda.runtime.serialization.events.mixins.KinesisEventMixin;
+import com.amazonaws.services.lambda.runtime.serialization.events.mixins.KinesisQueueEventMixin;
 import com.amazonaws.services.lambda.runtime.serialization.events.mixins.KinesisTimeWindowEventMixin;
 import com.amazonaws.services.lambda.runtime.serialization.events.mixins.SNSEventMixin;
 import com.amazonaws.services.lambda.runtime.serialization.events.mixins.SQSEventMixin;
@@ -74,6 +75,7 @@ public class LambdaEventSerializers {
                         "com.amazonaws.services.lambda.runtime.events.DynamodbTimeWindowEvent",
                         "com.amazonaws.services.lambda.runtime.events.IoTButtonEvent",
                         "com.amazonaws.services.lambda.runtime.events.KinesisEvent",
+                        "com.amazonaws.services.lambda.runtime.events.KinesisQueueEvent",
                         "com.amazonaws.services.lambda.runtime.events.KinesisTimeWindowEvent",
                         "com.amazonaws.services.lambda.runtime.events.KinesisFirehoseEvent",
                         "com.amazonaws.services.lambda.runtime.events.LambdaDestinationEvent",
@@ -145,6 +147,10 @@ public class LambdaEventSerializers {
                     KinesisEventMixin.class),
             new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.KinesisEvent$Record",
                     KinesisEventMixin.RecordMixin.class),
+            new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.KinesisQueueEvent",
+                    KinesisQueueEventMixin.class),
+            new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.KinesisQueueEvent$KinesisQueueEventRecord",
+                    KinesisQueueEventMixin.KinesisQueueEventRecordMixin.class),
             new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.KinesisTimeWindowEvent",
                 KinesisTimeWindowEventMixin.class),
             new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.ScheduledEvent",
@@ -208,6 +214,9 @@ public class LambdaEventSerializers {
             new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.KinesisEvent",
                     Arrays.asList(
                             new NestedClass("com.amazonaws.services.lambda.runtime.events.KinesisEvent$Record"))),
+            new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.KinesisQueueEvent",
+                    Arrays.asList(
+                            new NestedClass("com.amazonaws.services.lambda.runtime.events.KinesisQueueEvent$KinesisQueueEventRecord"))),
             new SimpleEntry<>("com.amazonaws.services.lambda.runtime.events.SNSEvent",
                     Arrays.asList(
                             new NestedClass("com.amazonaws.services.lambda.runtime.events.SNSEvent$SNSRecord"))),

@@ -31,21 +31,26 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import static com.amazonaws.services.lambda.runtime.api.client.UserFault.filterStackTrace;
 import static com.amazonaws.services.lambda.runtime.api.client.UserFault.makeUserFault;
 import static com.amazonaws.services.lambda.runtime.api.client.UserFault.trace;
@@ -238,36 +243,105 @@ public final class EventHandlerLoader {
             Type[] interfaces = curContext.clazz.getGenericInterfaces();
 
             for (Type type : interfaces) {
-                if (type instanceof ParameterizedType) {
-                    ParameterizedType candidate = (ParameterizedType) type;
-                    Type rawType = candidate.getRawType();
-                    if (!(rawType instanceof Class)) {
-                        //should be impossible
-                        System.err.println("raw type is not a class: " + rawType);
-                        continue;
-                    }
-                    Class<?> rawClass = (Class<?>) rawType;
-                    if (iface.isAssignableFrom(rawClass)) {
-                        return new ClassContext(candidate, curContext).actualTypeArguments;
-                    } else {
-                        clazzes.addFirst(new ClassContext(candidate, curContext));
-                    }
-                } else if (type instanceof Class) {
-                    clazzes.addFirst(new ClassContext((Class<?>) type, curContext));
-                } else {
-                    //should never happen?
-                    System.err.println("Unexpected type class " + type.getClass().getName());
+                ClassContext nextContext = nextClassContext(type, curContext);
+                if (nextContext == null) {
+                    continue;
                 }
+                if (type instanceof ParameterizedType && iface.isAssignableFrom(nextContext.clazz)) {
+                    return nextContext.actualTypeArguments;
+                }
+                clazzes.addFirst(nextContext);
             }
 
             final Type superClass = curContext.clazz.getGenericSuperclass();
-            if (superClass instanceof ParameterizedType) {
-                clazzes.addFirst(new ClassContext((ParameterizedType) superClass, curContext));
-            } else if (superClass != null) {
-                clazzes.addFirst(new ClassContext((Class<?>) superClass, curContext));
+            if (superClass != null) {
+                ClassContext nextContext = nextClassContext(superClass, curContext);
+                if (nextContext != null) {
+                    clazzes.addFirst(nextContext);
+                }
             }
         }
         return null;
+    }
+
+    /**
+     * Finds the resolved generic type context of {@code targetClass} within {@code clazz}'s type hierarchy.
+     */
+    private static ClassContext findClassContext(Class<?> clazz, Class<?> targetClass) {
+        if (clazz.equals(targetClass) || targetClass.getTypeParameters().length == 0) {
+            return null;
+        }
+
+        LinkedList<ClassContext> clazzes = new LinkedList<>();
+        clazzes.addFirst(new ClassContext(clazz, (Type[]) null));
+        Set<Class<?>> visitedParameterized = new HashSet<>();
+        Set<Class<?>> visitedRaw = new HashSet<>();
+        ClassContext rawFallback = null;
+
+        while (!clazzes.isEmpty()) {
+            final ClassContext curContext = clazzes.removeLast();
+            if (targetClass.equals(curContext.clazz)) {
+                if (curContext.actualTypeArguments != null) {
+                    return curContext;
+                }
+                if (rawFallback == null) {
+                    rawFallback = curContext;
+                }
+                continue;
+            }
+
+            for (Type type : curContext.clazz.getGenericInterfaces()) {
+                enqueueClassContext(type, curContext, clazzes, visitedParameterized, visitedRaw);
+            }
+
+            final Type superClass = curContext.clazz.getGenericSuperclass();
+            if (superClass != null) {
+                enqueueClassContext(superClass, curContext, clazzes, visitedParameterized, visitedRaw);
+            }
+        }
+        return rawFallback;
+    }
+
+    private static void enqueueClassContext(
+            Type type,
+            ClassContext curContext,
+            LinkedList<ClassContext> clazzes,
+            Set<Class<?>> visitedParameterized,
+            Set<Class<?>> visitedRaw
+    ) {
+        ClassContext nextContext = nextClassContext(type, curContext);
+        if (nextContext == null) {
+            return;
+        }
+        Set<Class<?>> visited = nextContext.actualTypeArguments != null ? visitedParameterized : visitedRaw;
+        if (visited.add(nextContext.clazz)) {
+            clazzes.addFirst(nextContext);
+        }
+    }
+
+    private static ClassContext nextClassContext(Type type, ClassContext curContext) {
+        if (type instanceof ParameterizedType) {
+            ParameterizedType candidate = (ParameterizedType) type;
+            if (!(candidate.getRawType() instanceof Class)) {
+                //should be impossible
+                System.err.println("raw type is not a class: " + candidate.getRawType());
+                return null;
+            }
+            return new ClassContext(candidate, curContext);
+        } else if (type instanceof Class) {
+            return new ClassContext((Class<?>) type, curContext);
+        } else {
+            //should never happen?
+            System.err.println("Unexpected type class " + type.getClass().getName());
+            return null;
+        }
+    }
+
+    private static Type resolveType(Type type, ClassContext context) {
+        if (context == null || type == null) {
+            return type;
+        }
+        return context.resolveType(type);
     }
 
 
@@ -422,8 +496,21 @@ public final class EventHandlerLoader {
     }
 
     private static Optional<LambdaRequestHandler> getHandlerFromOverload(Class<?> clazz, Method m) {
-        final Type rType = m.getGenericReturnType();
-        final Type[] pTypes = m.getGenericParameterTypes();
+        final Type[] rawParamTypes = m.getGenericParameterTypes();
+        if (rawParamTypes.length > 3) {
+            System.err.println("Ignoring an overload of method "
+                    + m.getName()
+                    + " because it has too many parameters: Expected at most 3, got "
+                    + rawParamTypes.length);
+            return Optional.empty();
+        }
+
+        final ClassContext methodContext = findClassContext(clazz, m.getDeclaringClass());
+        final Type rType = resolveType(m.getGenericReturnType(), methodContext);
+        final Type[] pTypes = new Type[rawParamTypes.length];
+        for (int i = 0; i < rawParamTypes.length; i++) {
+            pTypes[i] = resolveType(rawParamTypes[i], methodContext);
+        }
 
         if (pTypes.length == 0) {
             return Optional.of(PojoMethodRequestHandler.makeRequestHandler(clazz, m, null, rType, false));
@@ -431,14 +518,8 @@ public final class EventHandlerLoader {
             return getOneLengthHandler(clazz, m, pTypes[0], rType);
         } else if (pTypes.length == 2) {
             return getTwoLengthHandler(clazz, m, pTypes[0], pTypes[1], rType);
-        } else if (pTypes.length == 3) {
-            return getThreeLengthHandler(clazz, m, pTypes[0], pTypes[1], pTypes[2], rType);
         } else {
-            System.err.println("Ignoring an overload of method "
-                    + m.getName()
-                    + " because it has too many parameters: Expected at most 3, got "
-                    + pTypes.length);
-            return Optional.empty();
+            return getThreeLengthHandler(clazz, m, pTypes[0], pTypes[1], pTypes[2], rType);
         }
     }
 
@@ -886,43 +967,255 @@ public final class EventHandlerLoader {
 
         @SuppressWarnings({"rawtypes"})
         public ClassContext(ParameterizedType type, ClassContext curContext) {
-            Type[] types = type.getActualTypeArguments();
-            for (int i = 0; i < types.length; i++) {
-                Type t = types[i];
-                if (t instanceof TypeVariable) {
-                    types[i] = curContext.resolveTypeVariable((TypeVariable) t);
-                }
+            Type[] rawTypes = type.getActualTypeArguments();
+            Type[] resolvedTypes = new Type[rawTypes.length];
+            for (int i = 0; i < resolvedTypes.length; i++) {
+                resolvedTypes[i] = curContext.resolveType(rawTypes[i]);
             }
 
-            Type t = type.getRawType();
-            if (t instanceof Class) {
-                this.clazz = (Class) t;
-            } else if (t instanceof TypeVariable) {
-                this.clazz = (Class) ((TypeVariable) t).getGenericDeclaration();
+            Type rawType = type.getRawType();
+            if (rawType instanceof Class) {
+                this.clazz = (Class) rawType;
+            } else if (rawType instanceof TypeVariable) {
+                this.clazz = (Class) ((TypeVariable) rawType).getGenericDeclaration();
             } else {
-                throw new RuntimeException("Type " + t + " is of unexpected type " + t.getClass());
+                throw new RuntimeException("Type " + rawType + " is of unexpected type " + rawType.getClass());
             }
-            this.actualTypeArguments = types;
+            this.actualTypeArguments = resolvedTypes;
+        }
+
+        public Type resolveType(Type type) {
+            if (type instanceof TypeVariable) {
+                return this.resolveTypeVariable((TypeVariable<?>) type);
+            } else if (type instanceof ParameterizedType) {
+                return this.resolveParameterizedType((ParameterizedType) type);
+            } else if (type instanceof GenericArrayType) {
+                return this.resolveGenericArrayType((GenericArrayType) type);
+            } else if (type instanceof WildcardType) {
+                return this.resolveWildcardType((WildcardType) type);
+            } else {
+                return type;
+            }
         }
 
         @SuppressWarnings({"rawtypes"})
         public Type resolveTypeVariable(TypeVariable t) {
-            TypeVariable[] variables = getTypeParameters();
+            TypeVariable[] variables = this.getTypeParameters();
             for (int i = 0; i < variables.length; i++) {
-                if (t.getName().equals(variables[i].getName())) {
-                    return actualTypeArguments == null ? variables[i] : actualTypeArguments[i];
+                if (t.equals(variables[i])) {
+                    return this.actualTypeArguments == null ? variables[i] : this.actualTypeArguments[i];
                 }
             }
 
             return t;
         }
 
+        private Type resolveParameterizedType(ParameterizedType parameterizedType) {
+            Type ownerType = parameterizedType.getOwnerType();
+            Type resolvedOwner = ownerType != null ? this.resolveType(ownerType) : null;
+            Type[] originalArgs = parameterizedType.getActualTypeArguments();
+            Type[] resolvedArgs = this.resolveTypeArray(originalArgs);
+            if (Objects.equals(ownerType, resolvedOwner) && Arrays.equals(originalArgs, resolvedArgs)) {
+                return parameterizedType;
+            }
+            return new ResolvedParameterizedType(parameterizedType.getRawType(), resolvedArgs, resolvedOwner);
+        }
+
+        private Type resolveGenericArrayType(GenericArrayType genericArrayType) {
+            Type componentType = genericArrayType.getGenericComponentType();
+            Type resolvedComponent = this.resolveType(componentType);
+            if (Objects.equals(componentType, resolvedComponent)) {
+                return genericArrayType;
+            }
+            if (resolvedComponent instanceof Class<?>) {
+                return Array.newInstance((Class<?>) resolvedComponent, 0).getClass();
+            }
+            return new ResolvedGenericArrayType(resolvedComponent);
+        }
+
+        private Type resolveWildcardType(WildcardType wildcardType) {
+            Type[] upperBounds = wildcardType.getUpperBounds();
+            Type[] lowerBounds = wildcardType.getLowerBounds();
+            Type[] resolvedUpper = this.resolveTypeArray(upperBounds);
+            Type[] resolvedLower = this.resolveTypeArray(lowerBounds);
+            if (Arrays.equals(upperBounds, resolvedUpper) && Arrays.equals(lowerBounds, resolvedLower)) {
+                return wildcardType;
+            }
+            return new ResolvedWildcardType(resolvedUpper, resolvedLower);
+        }
+
+        private Type[] resolveTypeArray(Type[] types) {
+            Type[] resolved = new Type[types.length];
+            for (int i = 0; i < types.length; i++) {
+                resolved[i] = this.resolveType(types[i]);
+            }
+            return resolved;
+        }
+
         @SuppressWarnings({"rawtypes"})
         private TypeVariable[] getTypeParameters() {
-            if (typeParameters == null) {
-                typeParameters = clazz.getTypeParameters();
+            if (this.typeParameters == null) {
+                this.typeParameters = this.clazz.getTypeParameters();
             }
-            return typeParameters;
+            return this.typeParameters;
+        }
+    }
+
+    private static final class ResolvedParameterizedType implements ParameterizedType {
+        private final Type rawType;
+        private final Type[] actualTypeArguments;
+        private final Type ownerType;
+
+        private ResolvedParameterizedType(Type rawType, Type[] actualTypeArguments, Type ownerType) {
+            this.rawType = rawType;
+            this.actualTypeArguments = actualTypeArguments.clone();
+            this.ownerType = ownerType;
+        }
+
+        @Override
+        public Type[] getActualTypeArguments() {
+            return this.actualTypeArguments.clone();
+        }
+
+        @Override
+        public Type getRawType() {
+            return this.rawType;
+        }
+
+        @Override
+        public Type getOwnerType() {
+            return this.ownerType;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof ParameterizedType)) {
+                return false;
+            }
+            ParameterizedType that = (ParameterizedType) other;
+            return Objects.equals(this.ownerType, that.getOwnerType())
+                    && Objects.equals(this.rawType, that.getRawType())
+                    && Arrays.equals(this.actualTypeArguments, that.getActualTypeArguments());
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(this.actualTypeArguments)
+                    ^ Objects.hashCode(this.ownerType)
+                    ^ Objects.hashCode(this.rawType);
+        }
+
+        @Override
+        public String toString() {
+            StringBuilder sb = new StringBuilder();
+            if (this.ownerType != null) {
+                sb.append(this.ownerType.getTypeName()).append('.');
+                if (this.rawType instanceof Class<?>) {
+                    sb.append(((Class<?>) this.rawType).getSimpleName());
+                } else {
+                    sb.append(this.rawType.getTypeName());
+                }
+            } else {
+                sb.append(this.rawType.getTypeName());
+            }
+            if (this.actualTypeArguments.length > 0) {
+                sb.append('<');
+                for (int i = 0; i < this.actualTypeArguments.length; i++) {
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+                    sb.append(this.actualTypeArguments[i].getTypeName());
+                }
+                sb.append('>');
+            }
+            return sb.toString();
+        }
+    }
+
+    private static final class ResolvedGenericArrayType implements GenericArrayType {
+        private final Type genericComponentType;
+
+        private ResolvedGenericArrayType(Type genericComponentType) {
+            this.genericComponentType = genericComponentType;
+        }
+
+        @Override
+        public Type getGenericComponentType() {
+            return this.genericComponentType;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof GenericArrayType)) {
+                return false;
+            }
+            GenericArrayType that = (GenericArrayType) other;
+            return Objects.equals(this.genericComponentType, that.getGenericComponentType());
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hashCode(this.genericComponentType);
+        }
+
+        @Override
+        public String toString() {
+            return this.genericComponentType.getTypeName() + "[]";
+        }
+    }
+
+    private static final class ResolvedWildcardType implements WildcardType {
+        private final Type[] upperBounds;
+        private final Type[] lowerBounds;
+
+        private ResolvedWildcardType(Type[] upperBounds, Type[] lowerBounds) {
+            this.upperBounds = upperBounds.clone();
+            this.lowerBounds = lowerBounds.clone();
+        }
+
+        @Override
+        public Type[] getUpperBounds() {
+            return this.upperBounds.clone();
+        }
+
+        @Override
+        public Type[] getLowerBounds() {
+            return this.lowerBounds.clone();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof WildcardType)) {
+                return false;
+            }
+            WildcardType that = (WildcardType) other;
+            return Arrays.equals(this.lowerBounds, that.getLowerBounds())
+                    && Arrays.equals(this.upperBounds, that.getUpperBounds());
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(this.lowerBounds) ^ Arrays.hashCode(this.upperBounds);
+        }
+
+        @Override
+        public String toString() {
+            if (this.lowerBounds.length > 0) {
+                return "? super " + this.lowerBounds[0].getTypeName();
+            }
+            if (this.upperBounds.length == 1 && Object.class.equals(this.upperBounds[0])) {
+                return "?";
+            }
+            return "? extends " + this.upperBounds[0].getTypeName();
         }
     }
 

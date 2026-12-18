@@ -1,0 +1,24 @@
+{
+    "version": "1",
+    "triggerSource": "InboundFederation_ExternalProvider",
+    "region": "us-east-1",
+    "userPoolId": "us-east-1_uPoolId",
+    "userName": "CorporateAD_12345",
+    "callerContext": {
+        "awsSdkVersion": "2.0.0",
+        "clientId": "abcdefg1234567"
+    },
+    "request": {
+        "providerName": "CorporateAD",
+        "providerType": "SAML",
+        "attributes": {
+            "samlResponse": {
+                "email": "user@example.com",
+                "groups": "Engineering,Sales"
+            }
+        }
+    },
+    "response": {
+        "userAttributesToMap": {}
+    }
+}

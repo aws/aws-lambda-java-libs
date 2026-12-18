@@ -133,6 +133,10 @@ public class EventLoader {
         return loadEvent(filename, RabbitMQEvent.class);
     }
 
+    public static CognitoUserPoolInboundFederationEvent loadCognitoUserPoolInboundFederationEvent(String filename) {
+        return loadEvent(filename, CognitoUserPoolInboundFederationEvent.class);
+    }
+
     public static CognitoUserPoolPreTokenGenerationEventV2 loadCognitoUserPoolPreTokenGenerationEventV2(String filename) {
         return loadEvent(filename, CognitoUserPoolPreTokenGenerationEventV2.class);
     }

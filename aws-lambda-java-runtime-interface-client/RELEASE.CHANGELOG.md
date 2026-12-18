@@ -1,7 +1,7 @@
 ### December 18, 2026
-`2.12.3`
+`2.13.0`
 - Clear the thread interrupt flag after every invocation, including when the handler throws. Previously a handler that left the flag set and then threw a non-fatal exception caused the next invocation on the same thread to start interrupted, so its AWS SDK calls failed immediately with `AbortedException`.
-- Update aws-lambda-java-serialization dependency to 1.5.0
+- Update aws-lambda-java-serialization dependency to 1.5.0, adding support for `KinesisQueueEvent`
 
 ### October 15, 2026
 `2.12.2`

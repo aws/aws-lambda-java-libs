@@ -1,3 +1,8 @@
+### December 18, 2026
+`2.12.3`
+- Clear the thread interrupt flag after every invocation, including when the handler throws. Previously a handler that left the flag set and then threw a non-fatal exception caused the next invocation on the same thread to start interrupted, so its AWS SDK calls failed immediately with `AbortedException`.
+- Update aws-lambda-java-serialization dependency to 1.5.0
+
 ### October 15, 2026
 `2.12.2`
 - Log a WARN when POJO handler input or output is serialized with Gson for AWS SDK for Android clients. The AWS SDK for Android reached end of support on August 1, 2026, and a future release will use Jackson for all invocations.

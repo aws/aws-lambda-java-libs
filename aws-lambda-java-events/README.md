@@ -25,6 +25,7 @@
 * `CognitoUserPoolCustomMessageEvent`
 * `CognitoUserPoolDefineAuthChallengeEvent`
 * `CognitoUserPoolEvent`
+* `CognitoUserPoolInboundFederationEvent`
 * `CognitoUserPoolMigrateUserEvent`
 * `CognitoUserPoolPostAuthenticationEvent`
 * `CognitoUserPoolPostConfirmationEvent`

@@ -60,6 +60,8 @@ public class UnregisteredEventSerializationRoundTripTest {
                 args(CognitoUserPoolDefineAuthChallengeEvent.class, "cognito/cognito_userpool_define_auth_challenge.json"),
                 args(CognitoUserPoolCreateAuthChallengeEvent.class, "cognito/cognito_userpool_create_auth_challenge.json"),
                 args(CognitoUserPoolVerifyAuthChallengeResponseEvent.class, "cognito/cognito_userpool_verify_auth_challenge.json"),
+                args(CognitoUserPoolInboundFederationEvent.class, "cognito/cognito_userpool_inbound_federation_oidc.json"),
+                args(CognitoUserPoolInboundFederationEvent.class, "cognito/cognito_userpool_inbound_federation_saml.json"),
                 args(CognitoUserPoolMigrateUserEvent.class, "cognito/cognito_userpool_migrate_user.json"),
                 args(CognitoUserPoolCustomMessageEvent.class, "cognito/cognito_userpool_custom_message.json"),
                 args(CognitoUserPoolPreTokenGenerationEvent.class, "cognito/cognito_userpool_pre_token_generation.json"),

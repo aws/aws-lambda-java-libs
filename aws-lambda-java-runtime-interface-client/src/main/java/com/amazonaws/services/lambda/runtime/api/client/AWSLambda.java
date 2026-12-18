@@ -328,8 +328,6 @@ public class AWSLambda {
                 try {
                     ByteArrayOutputStream payload = lambdaRequestHandler.call(request);
                     runtimeClient.reportInvocationSuccess(request.getId(), payload.toByteArray(), request.getInvocationId());
-                    // clear interrupted flag in case if it was set by user's code
-                    Thread.interrupted();
                 } catch (Throwable t) {
                     UserFault.filterStackTrace(t);
                     userFault = UserFault.makeUserFault(t);
@@ -342,6 +340,9 @@ public class AWSLambda {
                     }
 
                     SdkInternalThreadLocal.remove(CONCURRENT_TRACE_ID_KEY);
+
+                    // clear interrupted flag in case it was set by user's code
+                    Thread.interrupted();
                 }
             } catch (Throwable t) {
                 if (exitLoopOnErrors || t instanceof LambdaRuntimeClientMaxRetriesExceededException) {
